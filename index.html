@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Календарь">
+  <meta name="theme-color" content="#101011">
+  <meta name="color-scheme" content="dark">
+  <meta name="format-detection" content="telephone=no">
+  <title>Календарь</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="app">
+    <header id="header" class="header" aria-label="Долгое нажатие открывает меню резервной копии">
+      <h1 id="today-title" class="today-title"></h1>
+      <p id="since" class="since" hidden></p>
+    </header>
+
+    <nav class="month-bar">
+      <h2 id="month-title" class="month-title"></h2>
+      <div class="month-actions">
+        <button id="go-today" class="pill" type="button" hidden>Сегодня</button>
+        <button id="prev" class="arrow" type="button" aria-label="Предыдущий месяц">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <button id="next" class="arrow" type="button" aria-label="Следующий месяц">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+    </nav>
+
+    <section id="calendar" class="calendar">
+      <div class="weekdays" aria-hidden="true">
+        <span>пн</span><span>вт</span><span>ср</span><span>чт</span><span>пт</span><span>сб</span><span>вс</span>
+      </div>
+      <div id="grid" class="grid"></div>
+    </section>
+
+    <section class="stats" aria-label="Итоги месяца">
+      <div class="stat"><b id="stat-beer">0</b><span><i class="swatch beer"></i>пиво</span></div>
+      <div class="stat"><b id="stat-hash">0</b><span><i class="swatch hash"></i>гашиш</span></div>
+      <div class="stat"><b id="stat-both">0</b><span><i class="swatch both"></i>оба</span></div>
+      <div class="stat"><b id="stat-clean">0</b><span><i class="swatch clean"></i>чистые</span></div>
+    </section>
+
+    <section class="streak">
+      <div><span>Чистая серия</span><b id="streak-current">0 дней</b></div>
+      <div><span>Рекорд</span><b id="streak-record">0 дней</b></div>
+    </section>
+  </main>
+
+  <!-- Панель дня -->
+  <div id="day-layer" class="layer">
+    <div class="backdrop" data-close></div>
+    <div id="day-sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="day-title">
+      <div class="sheet-head">
+        <div class="grabber"></div>
+        <h3 id="day-title"></h3>
+        <button class="done" type="button" data-close>Готово</button>
+      </div>
+
+      <div class="marks">
+        <button class="mark beer" type="button" data-mark="beer" aria-pressed="false">Пиво</button>
+        <button class="mark hash" type="button" data-mark="hash" aria-pressed="false">Гашиш</button>
+      </div>
+      <p id="future-hint" class="hint" hidden>Этот день ещё не наступил — можно только оставить заметку.</p>
+
+      <div id="state-wrap" class="collapse">
+        <div class="collapse-inner">
+          <p class="label">Состояние</p>
+          <div class="states">
+            <button type="button" data-state="1" aria-pressed="false">Лёгкое<span class="dots"><i></i></span></button>
+            <button type="button" data-state="2" aria-pressed="false">Среднее<span class="dots"><i></i><i></i></span></button>
+            <button type="button" data-state="3" aria-pressed="false">Мясо<span class="dots"><i></i><i></i><i></i></span></button>
+            <button type="button" data-state="4" aria-pressed="false">2007в<span class="dots"><i></i><i></i><i></i><i></i></span></button>
+          </div>
+        </div>
+      </div>
+
+      <label class="label" for="note">Заметка</label>
+      <textarea id="note" rows="3" maxlength="5000" placeholder="Что было в этот день"></textarea>
+    </div>
+  </div>
+
+  <!-- Меню резервной копии -->
+  <div id="menu-layer" class="layer">
+    <div class="backdrop" data-close></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+      <div class="sheet-head">
+        <div class="grabber"></div>
+        <h3 id="menu-title">Резервная копия</h3>
+        <button class="done" type="button" data-close>Готово</button>
+      </div>
+
+      <div id="menu-main">
+        <button id="export" class="row" type="button">Экспорт в JSON</button>
+        <button id="import" class="row" type="button">Импорт из JSON</button>
+        <p class="hint">Данные хранятся только на этом устройстве. Время от времени сохраняйте копию.</p>
+      </div>
+
+      <div id="menu-confirm" hidden>
+        <p id="confirm-text" class="confirm-text"></p>
+        <button id="confirm-yes" class="row danger" type="button">Заменить данные</button>
+        <button id="confirm-no" class="row" type="button">Отмена</button>
+      </div>
+
+      <input id="file" type="file" accept="application/json,.json" hidden>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
