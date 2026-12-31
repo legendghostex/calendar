@@ -1,7 +1,7 @@
 'use strict';
 
 // После любого изменения файлов увеличьте номер, иначе iPhone покажет старую версию.
-const VERSION = 'v1';
+const VERSION = 'v7';
 const PREFIX = 'calendar-tracker-';
 const CACHE = PREFIX + VERSION;
 

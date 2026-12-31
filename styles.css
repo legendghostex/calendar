@@ -1,11 +1,13 @@
 :root {
-  --bg: #101011;
-  --surface: #1a1a1c;
-  --control: #252528;
-  --text: #f2f1ee;
-  --muted: #8b8a86;
-  --beer: #97792b;
-  --hash: #54352a;
+  --bg: #000000;
+  --surface: #161616;
+  --control: #242424;
+  --text: #ffffff;
+  --muted: #8a8a8a;
+  --beer: #ffe600;      /* неоновый жёлтый */
+  --hash: #ff5c9a;      /* неоновый розовый */
+  --ink: #111111;       /* текст на ярких ячейках */
+  --accent: #4df0a0;    /* чистые дни */
   --ease: cubic-bezier(.22, .8, .24, 1);
 }
 
@@ -60,8 +62,9 @@ button { cursor: pointer; }
 /* ---------- Шапка ---------- */
 
 .header {
-  padding: 8px 4px 0;
-  min-height: 78px;
+  padding-top: 8px;
+  min-height: 140px;
+  text-align: center;
   touch-action: none; /* чтобы долгое нажатие не превращалось в прокрутку */
   transition: opacity .2s;
 }
@@ -69,19 +72,57 @@ button { cursor: pointer; }
 .header.pressing { opacity: .55; }
 
 .today-title {
-  font-size: clamp(26px, 8vw, 34px);
+  font-size: clamp(30px, 10vw, 40px);
   font-weight: 700;
   letter-spacing: -.02em;
-  line-height: 1.15;
+  line-height: 1.1;
 }
 
-.since {
-  margin-top: 6px;
-  font-size: 13px;
+.today-sub {
+  margin-top: 2px;
+  font-size: 14px;
   color: var(--muted);
 }
 
-.since span { white-space: nowrap; }
+.since {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.since-card {
+  flex: 0 1 150px;
+  padding: 8px 10px;
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.since-card b {
+  display: block;
+  font-size: 19px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.since-card b::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 3px;
+  vertical-align: 2px;
+}
+
+.since-card.beer b::before { background: var(--beer); }
+.since-card.hash b::before { background: var(--hash); }
+
+.since-card span {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
 
 /* ---------- Месяц ---------- */
 
@@ -136,7 +177,6 @@ button { cursor: pointer; }
 /* ---------- Календарь ---------- */
 
 .calendar {
-  overflow: hidden;
   touch-action: pan-y; /* горизонтальный свайп обрабатываем сами */
 }
 
@@ -165,8 +205,25 @@ button { cursor: pointer; }
   align-content: start;
 }
 
-.grid.from-right { animation: from-right .3s var(--ease); }
-.grid.from-left  { animation: from-left .3s var(--ease); }
+/* волна при смене месяца */
+.day.wave { animation: rise .35s var(--ease) backwards; }
+
+/* пружинка при новой отметке */
+.day.pop { z-index: 1; animation: pop .55s cubic-bezier(.3, 1.6, .5, 1); }
+.mark.pop { animation: pop-soft .45s cubic-bezier(.3, 1.6, .5, 1); }
+
+/* неоновое кольцо */
+.ring {
+  position: absolute;
+  inset: -2px;
+  border: 2px solid var(--beer);
+  border-radius: 14px;
+  opacity: 0;
+  pointer-events: none;
+  animation: ring .8s ease-out .1s;
+}
+
+.ring.hash { border-color: var(--hash); }
 
 .day {
   position: relative;
@@ -176,7 +233,7 @@ button { cursor: pointer; }
   justify-content: center;
   gap: 4px;
   border-radius: 12px;
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   transition: transform .15s var(--ease), background-color .25s;
@@ -184,22 +241,26 @@ button { cursor: pointer; }
 
 .day:active { transform: scale(.93); }
 
-.day.beer { background: var(--beer); color: #fff; font-weight: 600; }
-.day.hash { background: var(--hash); color: #fff; font-weight: 600; }
+.day.beer { background: var(--beer); color: var(--ink); font-weight: 650; }
+.day.hash { background: var(--hash); color: var(--ink); font-weight: 650; }
 .day.beer.hash {
   background: linear-gradient(135deg, var(--beer) 0 50%, var(--hash) 50% 100%);
 }
 
-.day.future { color: #55544f; }
+.day.future { color: #4a4a4a; }
 
 .day.today::after {
   content: "";
   position: absolute;
-  inset: -1px;
-  border: 1.5px solid rgba(242, 241, 238, .9);
-  border-radius: 13px;
+  inset: 4px 3px;
+  border: 1.5px solid var(--text);
+  border-radius: 10px;
   pointer-events: none;
+  animation: pulse 2.4s ease-in-out infinite; /* пульс «сегодня» */
 }
+
+/* на ярком фоне белая рамка не видна — делаем тёмную */
+.day.today.beer::after, .day.today.hash::after { border-color: var(--ink); }
 
 .dots {
   display: flex;
@@ -251,7 +312,9 @@ button { cursor: pointer; }
 .swatch.beer { background: var(--beer); }
 .swatch.hash { background: var(--hash); }
 .swatch.both { background: linear-gradient(135deg, var(--beer) 0 50%, var(--hash) 50% 100%); }
-.swatch.clean { background: var(--control); }
+.swatch.clean { background: var(--accent); }
+
+#stat-clean, #streak-current { color: var(--accent); }
 
 .streak {
   display: grid;
@@ -348,7 +411,7 @@ button { cursor: pointer; }
   height: 4px;
   margin-left: -18px;
   border-radius: 2px;
-  background: #45454a;
+  background: #444444;
 }
 
 .sheet-head h3 { font-size: 20px; font-weight: 600; }
@@ -375,8 +438,8 @@ button { cursor: pointer; }
 }
 
 .mark:active { transform: scale(.97); }
-.mark.beer[aria-pressed="true"] { background: var(--beer); color: #fff; }
-.mark.hash[aria-pressed="true"] { background: var(--hash); color: #fff; }
+.mark.beer[aria-pressed="true"] { background: var(--beer); color: var(--ink); }
+.mark.hash[aria-pressed="true"] { background: var(--hash); color: var(--ink); }
 .mark:disabled { opacity: .35; cursor: default; }
 
 .collapse {
@@ -485,16 +548,25 @@ textarea::placeholder { color: var(--muted); }
 
 @media (max-height: 740px) {
   .app { padding-top: calc(env(safe-area-inset-top, 0px) + 8px); }
-  .header { min-height: 66px; }
+  .header { min-height: 112px; padding-top: 0; }
+  .today-title { font-size: 28px; }
+  .since { margin-top: 6px; }
+  .since-card { padding: 4px 10px; }
+  .since-card b { font-size: 16px; }
   .month-bar { margin-top: 8px; }
-  .grid { --cell: 46px; }
+  .grid { --cell: 42px; }
+  .day { gap: 2px; }
+  .day.today::after { inset: 2px 3px; }
   .stats { margin-top: 10px; padding: 10px 4px; }
   .streak div { padding: 8px 14px; }
 }
 
 @keyframes fade { from { opacity: 0; } }
-@keyframes from-right { from { opacity: 0; transform: translateX(28px); } }
-@keyframes from-left  { from { opacity: 0; transform: translateX(-28px); } }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes pop { from { transform: scale(.4); } }
+@keyframes pop-soft { from { transform: scale(.88); } }
+@keyframes ring { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.8); } }
+@keyframes pulse { 50% { opacity: .3; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

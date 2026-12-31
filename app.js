@@ -118,7 +118,9 @@
       const last = keys.filter((key) => data[key][field]).pop();
       if (!last) continue;
       const diff = dayNumber(today) - dayNumber(last);
-      parts.push(diff === 0 ? `${name}: сегодня` : `Без ${genitive}: ${days(diff)}`);
+      parts.push(diff === 0
+        ? { type: field, value: 'сегодня', caption: name.toLowerCase() }
+        : { type: field, value: days(diff), count: diff, caption: `без ${genitive}` });
     }
     return parts;
   }
@@ -160,15 +162,21 @@
 
   function render() {
     const today = dateFromKey(todayKey);
-    $('today-title').textContent =
-      `${today.getDate()} ${MONTHS_GEN[today.getMonth()]}, ${WEEKDAYS[today.getDay()]}`;
+    $('today-title').textContent = `${today.getDate()} ${MONTHS_GEN[today.getMonth()]}`;
+    $('today-sub').textContent = `${WEEKDAYS[today.getDay()]} · ${today.getFullYear()}`;
 
     const since = sinceText(todayKey);
     $('since').hidden = !since.length;
-    $('since').replaceChildren(...since.flatMap((text, i) => {
-      const span = document.createElement('span');
-      span.textContent = text;
-      return i ? [' · ', span] : [span];
+    $('since').replaceChildren(...since.map(({ type, value, count, caption }) => {
+      const card = document.createElement('p');
+      card.className = `since-card ${type}`;
+      const big = document.createElement('b');
+      big.textContent = value;
+      if (count) big.dataset.days = count;
+      const small = document.createElement('span');
+      small.textContent = caption;
+      card.append(big, small);
+      return card;
     }));
 
     const { year, month } = view;
@@ -224,11 +232,57 @@
     grid.replaceChildren(...cells);
   }
 
+  /* ================= Анимации ================= */
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  // Волна: дни появляются по диагонали в сторону перелистывания.
   function animateGrid(direction) {
-    grid.classList.remove('from-left', 'from-right');
-    void grid.offsetWidth; // перезапуск анимации
-    grid.classList.add(direction > 0 ? 'from-right' : 'from-left');
+    const offset = (new Date(view.year, view.month, 1).getDay() + 6) % 7;
+    [...grid.children].forEach((cell, i) => {
+      const column = (offset + i) % 7;
+      const row = Math.floor((offset + i) / 7);
+      cell.style.animationDelay = `${((direction > 0 ? column : 6 - column) + row) * 30}ms`;
+      cell.classList.add('wave');
+    });
   }
+
+  // Пружинка и неоновое кольцо на дне, где появилась новая отметка.
+  function celebrate(key, type) {
+    const cell = grid.querySelector(`[data-key="${key}"]`);
+    if (!cell || reducedMotion.matches) return;
+    const ring = document.createElement('i');
+    ring.className = `ring ${type}`;
+    cell.append(ring);
+    cell.classList.add('pop');
+    setTimeout(() => {
+      ring.remove();
+      cell.classList.remove('pop');
+    }, 900);
+  }
+
+  // Счётчик «дней без» набегает от нуля.
+  function countUp() {
+    if (reducedMotion.matches) return;
+    for (const element of $('since').querySelectorAll('b[data-days]')) {
+      const total = Number(element.dataset.days);
+      let start = null;
+      const step = (time) => {
+        if (start === null) start = time;
+        const progress = Math.min(1, (time - start) / 700);
+        element.textContent = days(Math.round(total * (1 - (1 - progress) ** 3)));
+        if (progress < 1 && element.isConnected) requestAnimationFrame(step);
+      };
+      element.textContent = days(0);
+      requestAnimationFrame(step);
+    }
+  }
+
+  grid.addEventListener('animationend', (event) => {
+    if (event.animationName !== 'rise') return;
+    event.target.classList.remove('wave');
+    event.target.style.animationDelay = '';
+  });
 
   function shiftMonth(delta) {
     const date = new Date(view.year, view.month + delta, 1);
@@ -293,6 +347,13 @@
   }
 
   function closeLayer(layer) {
+    // панель закрывает календарь, поэтому эффект играем после её ухода
+    if (layer === dayLayer && layer.classList.contains('open')) {
+      const key = selected;
+      const entry = data[key] || {};
+      const added = ['hash', 'beer'].find((field) => entry[field] && !marksAtOpen[field]);
+      if (added) setTimeout(() => celebrate(key, added), 250);
+    }
     if (document.activeElement && layer.contains(document.activeElement)) document.activeElement.blur();
     layer.classList.remove('open', 'keyboard');
     layer.style.cssText = '';
@@ -321,6 +382,7 @@
   /* ================= Панель дня ================= */
 
   let selected = null;
+  let marksAtOpen = {};
   const note = $('note');
   const markButtons = [...dayLayer.querySelectorAll('[data-mark]')];
   const stateButtons = [...dayLayer.querySelectorAll('[data-state]')];
@@ -341,11 +403,13 @@
 
   function openDay(key) {
     selected = key;
+    marksAtOpen = { ...data[key] };
     const date = dateFromKey(key);
     const otherYear = date.getFullYear() !== dateFromKey(todayKey).getFullYear();
     $('day-title').textContent =
       `${date.getDate()} ${MONTHS_GEN[date.getMonth()]}${otherYear ? ` ${date.getFullYear()}` : ''}, ${WEEKDAYS[date.getDay()]}`;
     note.value = (data[key] && data[key].note) || '';
+    for (const button of markButtons) button.classList.remove('pop');
     renderDay();
     openLayer(dayLayer);
   }
@@ -357,6 +421,11 @@
       // если сняты обе отметки, cleanEntry уберёт состояние и оставит заметку
       update(selected, (entry) => ({ ...entry, [field]: !entry[field] }));
       renderDay();
+      button.classList.remove('pop');
+      if (button.getAttribute('aria-pressed') === 'true') {
+        void button.offsetWidth; // перезапуск анимации
+        button.classList.add('pop');
+      }
     });
   }
 
@@ -535,6 +604,9 @@
   window.addEventListener('pageshow', checkDate);
   window.addEventListener('focus', checkDate);
   setInterval(checkDate, 30000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') countUp();
+  });
 
   /* ================= Запуск ================= */
 
@@ -542,6 +614,7 @@
   document.addEventListener('gesturestart', (event) => event.preventDefault());
 
   render();
+  countUp();
 
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
